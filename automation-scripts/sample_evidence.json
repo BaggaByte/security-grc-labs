@@ -1,0 +1,11 @@
+{
+  "users": [
+    {"name": "admin", "mfa": false, "last_login": "2026-01-20"},
+    {"name": "analyst", "mfa": true, "last_login": "2026-01-22"},
+    {"name": "guest", "mfa": false, "last_login": "2025-11-01"}
+  ],
+  "assets": [
+    {"asset_id": "SRV-001", "encrypted": true},
+    {"asset_id": "LT-102", "encrypted": false}
+  ]
+}

@@ -1,5 +1,17 @@
 # Security GRC Labs: Automated Compliance & Risk Monitoring 🛡️
 
+## Start with the offline evidence lab
+
+Use Python 3.13 from the repository root. No Elasticsearch, credentials or external calls are needed.
+
+~~~sh
+python automation-scripts/iso27001_check.py --as-of 2026-02-19
+python -m unittest discover -s tests
+~~~
+
+The supplied sample produces five findings when the logs folder is empty or absent. Use --input for another JSON file, --logs for the evidence folder and --strict for a nonzero exit on findings. Invalid input exits 2. A nonempty file only establishes presence. These examples cannot establish ISO certification.
+
+
 A comprehensive Security Governance, Risk, and Compliance (GRC) lab environment demonstrating automated risk correlation, evidence tracking, and alerting using **Elasticsearch** and **Python**.
 
 This project models how a modern GRC platform ingests technical and administrative evidence, correlates it against a risk register, and automatically triggers alerts when critical risks fall out of compliance.

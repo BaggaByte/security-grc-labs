@@ -1,57 +1,59 @@
-import os
+"""Offline teaching lab. Policy checks are illustrative and do not imply certification."""
+import argparse
+from datetime import date
 import json
-from datetime import datetime
+from pathlib import Path
+import sys
 
-# Simulated data fetching (In a real scenario, this would query Elasticsearch, IAM providers, or CMDB)
-def fetch_users():
-    return [
-        {"name": "admin", "mfa": False, "last_login": "2026-01-20"},
-        {"name": "analyst", "mfa": True, "last_login": "2026-01-22"},
-        {"name": "guest", "mfa": False, "last_login": "2025-11-01"},
-    ]
+SAMPLE = Path(__file__).with_name("sample_evidence.json")
 
-def fetch_assets():
-    return [
-        {"asset_id": "SRV-001", "type": "Server", "owner": "IT", "encrypted": True},
-        {"asset_id": "LT-102", "type": "Laptop", "owner": "HR", "encrypted": False},
-    ]
 
-print("=== ISO 27001 Automated Control Mapping ===\n")
+def check(data, as_of, log_dir):
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object")
+    findings = []
+    for group, identity, flag in [("users", "name", "mfa"), ("assets", "asset_id", "encrypted")]:
+        records = data.get(group)
+        if not isinstance(records, list) or not records:
+            raise ValueError(f"missing {group} evidence")
+        seen = set()
+        for row in records:
+            if not isinstance(row, dict) or type(row.get(flag)) is not bool:
+                raise ValueError(f"expected boolean {flag}")
+            key = row.get(identity)
+            if not isinstance(key, str) or not key.strip() or key.strip() in seen:
+                raise ValueError(f"missing or duplicate {identity}")
+            key = key.strip()
+            seen.add(key)
+            if not row[flag]:
+                findings.append({"subject": key, "check": flag})
+            if group == "users":
+                days = (as_of - date.fromisoformat(str(row.get("last_login")))).days
+                if days < 0:
+                    raise ValueError("last_login cannot follow the assessment date")
+                if days > 30:
+                    findings.append({"subject": key, "check": "inactive", "days": days})
+    if not log_dir.is_dir() or not any(
+        not p.is_symlink() and p.is_file() and p.stat().st_size for p in log_dir.iterdir()
+    ):
+        findings.append({"subject": "logs", "check": "missing_log_evidence"})
+    return {"as_of": as_of.isoformat(), "findings": findings, "count": len(findings)}
 
-# A.9 Access Control
-print("Checking Control A.9: Access Control (MFA & Inactive Accounts)")
-users = fetch_users()
-for user in users:
-    issues = []
-    if not user["mfa"]:
-        issues.append("MFA NOT enabled")
-    
-    last_login = datetime.strptime(user["last_login"], "%Y-%m-%d")
-    days_inactive = (datetime.now() - last_login).days
-    if days_inactive > 30:
-        issues.append(f"Inactive for {days_inactive} days")
-        
-    if issues:
-        print(f"  [FAIL] User: {user['name']} -> {', '.join(issues)}")
-    else:
-        print(f"  [PASS] User: {user['name']} -> Compliant")
-print()
 
-# A.8 Asset Management
-print("Checking Control A.8: Asset Management (Encryption Check)")
-assets = fetch_assets()
-for asset in assets:
-    if not asset["encrypted"]:
-        print(f"  [FAIL] Asset: {asset['asset_id']} ({asset['type']}) -> Not Encrypted")
-    else:
-        print(f"  [PASS] Asset: {asset['asset_id']} ({asset['type']}) -> Compliant")
-print()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, default=SAMPLE)
+    parser.add_argument("--as-of", type=date.fromisoformat, default=date.today())
+    parser.add_argument("--logs", type=Path, default=Path("logs"))
+    parser.add_argument("--strict", action="store_true")
+    args = parser.parse_args()
+    try:
+        result = check(json.loads(args.input.read_text(encoding="utf8")), args.as_of, args.logs)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, indent=2))
+    return int(args.strict and bool(result["count"]))
 
-# A.12 Operations Security
-print("Checking Control A.12: Operations Security (Log ingestion)")
-log_dir = "logs"
-if os.path.exists(log_dir) and any(os.scandir(log_dir)):
-    print(f"  [PASS] Log directory '{log_dir}' is populated.")
-else:
-    print(f"  [FAIL] Log directory '{log_dir}' is empty or missing. Evidence of logging is required.")
-print("\n=== Check Complete ===")
+
+if __name__ == "__main__":
+    sys.exit(main())
