@@ -1,5 +1,9 @@
 # Security GRC Labs: Automated Compliance & Risk Monitoring 🛡️
 
+## Read an assessment snapshot from Elasticsearch
+
+Store a single reviewed JSON document with the same users and assets arrays as automation-scripts/sample_evidence.json. Provide the exact HTTPS origin in ES_ORIGIN, a concrete ES_INDEX, and a read-only encoded ES_API_KEY from your secret store. For a private CA set ES_CA_FILE to its PEM file. Run python automation-scripts/iso27001_check.py --es-document snapshot-01 --logs /private/logs --strict. Remote mode returns aggregate counts only. Missing or invalid documents, TLS failures and oversized responses exit 2 without switching to sample data. Snapshots are limited to 8 MiB. Choose the assessment date and verify evidence freshness independently.
+
 ## Start with the offline evidence lab
 
 Use Python 3.13 from the repository root. No Elasticsearch, credentials or external calls are needed.

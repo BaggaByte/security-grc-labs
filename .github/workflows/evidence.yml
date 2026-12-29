@@ -16,3 +16,5 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m unittest discover -s tests
+      - name: Verify HTTPS and read-only access with synthetic Elasticsearch evidence
+        run: bash tests/elastic_smoke.sh

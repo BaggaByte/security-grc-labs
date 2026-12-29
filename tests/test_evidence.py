@@ -36,3 +36,21 @@ class EvidenceTests(unittest.TestCase):
             data["users"][0][field] = value
             with self.assertRaises(ValueError):
                 check(data, self.day, self.logs)
+
+    def test_remote_scope_and_failure(self):
+        from evidence_source import read_snapshot
+        from unittest.mock import patch
+        with patch("evidence_source.HTTPSConnection") as connect:
+            for origin, index, doc in [("http://example.org", "snap", "1"),
+                                       ("https://name@example.org", "snap", "1"),
+                                       ("https://example.org", "*", "1"),
+                                       ("https://example.org", "snap", "../other")]:
+                with self.assertRaises(ValueError):
+                    read_snapshot(origin, index, doc, "key")
+            connect.assert_not_called()
+            response = connect.return_value.getresponse.return_value
+            response.status = 302
+            with self.assertRaises(ValueError):
+                read_snapshot("https://example.org", "snap", "1", "key")
+            connect.return_value.request.assert_called_once()
+            connect.return_value.close.assert_called_once()

@@ -42,15 +42,25 @@ def check(data, as_of, log_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=SAMPLE)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--input", type=Path, default=SAMPLE)
+    source.add_argument("--es-document", help="Read an existing assessment snapshot over verified HTTPS")
+    parser.add_argument("--counts-only", action="store_true")
     parser.add_argument("--as-of", type=date.fromisoformat, default=date.today())
     parser.add_argument("--logs", type=Path, default=Path("logs"))
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
     try:
-        result = check(json.loads(args.input.read_text(encoding="utf8")), args.as_of, args.logs)
-    except (ValueError, OSError) as exc:
-        parser.error(str(exc))
+        if args.es_document is not None:
+            from evidence_source import load_document
+            data = load_document(args.es_document)
+        else:
+            data = json.loads(args.input.read_text(encoding="utf8"))
+        result = check(data, args.as_of, args.logs)
+        if args.counts_only or args.es_document is not None:
+            del result["findings"]
+    except (ValueError, OSError, RecursionError):
+        parser.error("Unable to retrieve or validate complete evidence")
     print(json.dumps(result, indent=2))
     return int(args.strict and bool(result["count"]))
 
